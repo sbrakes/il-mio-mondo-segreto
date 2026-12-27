@@ -1,9 +1,9 @@
 /* Fa funzionare l'app anche senza internet.
    IMPORTANTE: a ogni modifica dei file aumentare VERSION, altrimenti
    chi ha già aperto l'app continua a vedere la versione precedente. */
-const VERSION = 'imms-v1';
+const VERSION = 'imms-v2';
 const FILES = [
-  './', 'index.html', 'styles.css', 'art.js', 'app.js', 'manifest.webmanifest',
+  './', 'index.html', 'styles.css', 'art.js', 'games.js', 'app.js', 'manifest.webmanifest',
   'fonts/grandstander.woff2', 'fonts/andika-400.woff2', 'fonts/andika-700.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'
 ];

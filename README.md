@@ -14,8 +14,13 @@ Nessun account, nessun server, nessuna pubblicità, nessuna statistica, nessuna 
 | **Memory** | Otto coppie di carte, senza tempo. |
 | **Indovina** | Si spostano le nuvole e si indovina l'immagine nascosta. |
 | **Stelline** | Si guida l'unicorno con il dito per 40 secondi. |
+| **Numeri** | Contare, sommare e sottrarre fino a 20. I disegni si toccano per contarli. Sei livelli. |
+| **Forme** | Sette figure da costruire trascinando cerchi, triangoli, quadrati, rettangoli, rombi e semicerchi. Poi si cercano le forme. |
+| **Parole** | Leggere una parola, comporla con sillabe o lettere, scrivere 18 lettere in stampatello con il dito. Quattro livelli. |
 
-Le stelline fanno crescere il paesaggio della schermata iniziale (fiori, arcobaleno, alberi, farfalle, castello, mongolfiera). Ci sono otto medaglie. Le stelline non si perdono mai.
+In Numeri e Parole la difficoltà si regola da sola in base alle risposte; si può cambiare in **Per i grandi**. Sbagliare non toglie nulla.
+
+Le stelline fanno crescere il paesaggio della schermata iniziale (fiori, arcobaleno, alberi, farfalle, castello, mongolfiera, coniglietto, gattino). Ci sono undici medaglie. Le stelline non si perdono mai.
 
 Le scritte sono in stampatello maiuscolo, il primo carattere che si impara a scuola. Si può cambiare nella sezione **Per i grandi**.
 
@@ -43,7 +48,8 @@ Conviene installarla prima di iniziare a usarla, e usarla sempre dalla stessa ic
 index.html              pagina unica
 styles.css              aspetto
 art.js                  illustrazioni SVG originali
-app.js                  schermate, giochi, salvataggio
+games.js                Numeri, Forme e Parole
+app.js                  altre schermate, salvataggio, avvio
 sw.js                   funzionamento senza internet
 manifest.webmanifest    installazione come app
 fonts/  icons/          caratteri e icone, tutti locali

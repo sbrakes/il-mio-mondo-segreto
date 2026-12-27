@@ -47,11 +47,13 @@ function toast(text) {
   toastTimer = setTimeout(() => el.classList.remove('on'), 3200);
 }
 
+const hideToast = () => document.getElementById('toast').classList.remove('on');
+
 /* ================= Memoria del dispositivo ================= */
 const KEY = 'imms:stato';
 const MEMORY_KEY = 'imms:memory';
 const STAMP_IDS = Object.keys(Art.SYMBOLS);
-const PLACE_IDS = ['emozioni', 'diario', 'disegno', 'memory', 'indovina', 'stelline'];
+const PLACE_IDS = ['emozioni', 'diario', 'disegno', 'memory', 'indovina', 'stelline', 'numeri', 'forme', 'parole'];
 
 const str = (v, max = 20000) => (typeof v === 'string' ? v.slice(0, max) : '');
 const time = v => (Number.isFinite(v) && v > 0 && v < 8.64e15 ? v : Date.now());
@@ -74,6 +76,8 @@ function clean(raw) {
     pages: list(s.pages).map(p => ({ id: str(p.id, 40) || uid(), t: time(p.t), text: str(p.text), stickers: ids(p.stickers, STAMP_IDS, 8) })),
     draft: draft && { id: str(draft.id, 40) || null, text: str(draft.text), stickers: ids(draft.stickers, STAMP_IDS, 8) },
     emoDraft: emo && { mood: emo.mood, why: ids(emo.why, Object.keys(REASONS), 9), text: str(emo.text) },
+    levels: Object.fromEntries(Object.entries(LEVELS).map(([g, max]) => [g, Math.min(max, num(s.levels && s.levels[g]) || 1)])),
+    puzzle: num(s.puzzle) % PUZZLES.length,
     lock: ids(s.lock, LOCK_KEYS, 3).length === 3 ? ids(s.lock, LOCK_KEYS, 3) : null,
     settings: { sound: set.sound !== false, voice: set.voice !== false, caps: set.caps !== false }
   };
@@ -161,7 +165,10 @@ const BADGES = {
   memoria: ['farfalla', 'Super memoria', 'Finisci un Memory', s => s.played.memory >= 1],
   detective: ['gatto', 'Detective', 'Finisci Indovina', s => s.played.indovina >= 1],
   acchiappa: ['stella', 'Acchiappastelle', 'Gioca alle stelline', s => s.played.stelline >= 1],
-  esploratrice: ['mongolfiera', 'Esploratrice', 'Visita e completa tutti i sei luoghi', s => PLACE_IDS.every(p => s.played[p] >= 1)],
+  numeri: ['mela', 'Maga dei numeri', 'Finisci Numeri', s => s.played.numeri >= 1],
+  forme: ['castello', 'Costruttrice', 'Finisci Forme', s => s.played.forme >= 1],
+  parole: ['sole', 'Amica delle parole', 'Finisci Parole', s => s.played.parole >= 1],
+  esploratrice: ['mongolfiera', 'Esploratrice', 'Completa tutti i nove luoghi', s => PLACE_IDS.every(p => s.played[p] >= 1)],
   regina: ['corona', 'Regina del mondo', 'Raccogli 100 stelline', s => s.stars >= 100]
 };
 
@@ -169,10 +176,11 @@ const BADGES = {
 const GROWTH = [
   [5, 'fiori', 'Sono sbocciati i fiori!', 'fiore'], [15, 'arcobaleno', 'È spuntato l’arcobaleno!', 'arcobaleno'],
   [30, 'alberi', 'Sono cresciuti gli alberi!', 'albero'], [50, 'farfalle', 'Sono arrivate le farfalle!', 'farfalla'],
-  [75, 'castello', 'È apparso un castello!', 'castello'], [100, 'mongolfiera', 'Vola una mongolfiera!', 'mongolfiera']
+  [75, 'castello', 'È apparso un castello!', 'castello'], [100, 'mongolfiera', 'Vola una mongolfiera!', 'mongolfiera'],
+  [130, 'coniglio', 'È arrivato un coniglietto!', 'coniglio'], [160, 'gatto', 'È arrivato un gattino!', 'gatto']
 ];
 
-const PLACES = { emozioni: 'Le emozioni', diario: 'Il diario', disegno: 'Disegna', memory: 'Memory', indovina: 'Indovina', stelline: 'Stelline' };
+const PLACES = { emozioni: 'Emozioni', diario: 'Diario', disegno: 'Disegna', memory: 'Memory', indovina: 'Indovina', stelline: 'Stelline', numeri: 'Numeri', forme: 'Forme', parole: 'Parole' };
 
 let state = load();
 addEventListener('storage', e => { if (e.key === KEY) state = load(); });
@@ -258,7 +266,6 @@ function reward(place, n) {
 const starsRow = n => h('div.won', { role: 'img', 'aria-label': `${n} stelline vinte` }, Array.from({ length: n }, () => art(Art.symbol('stella'))));
 
 /* ================= Navigazione ================= */
-const ROUTES = {};
 let leave = null;      // pulizia della schermata corrente
 let unlocked = false;  // il lucchetto si richiude uscendo dal diario
 const go = path => { if (location.hash === '#/' + path) render(); else location.hash = '#/' + path; };
@@ -308,7 +315,7 @@ ROUTES.casa = () => {
     } }),
     h('a.adults', { href: '#/grandi' }, 'Per i grandi'));
   $app.append(h('main.screen.home', { 'data-screen': 'casa' },
-    h('header.bar', {}, h('h1', {}, h('span', {}, 'Il mio mondo '), h('span', {}, 'segreto')), voiceBtn(() => 'Ciao! Dove andiamo? Puoi toccare: le emozioni, il diario, disegna, memory, indovina, o le stelline.'), counter()),
+    h('header.bar', {}, h('h1', {}, h('span', {}, 'Il mio mondo '), h('span', {}, 'segreto')), voiceBtn(() => 'Ciao! Dove andiamo? Puoi toccare: le emozioni, il diario, disegna, memory, indovina, le stelline, i numeri, le forme, o le parole.'), counter()),
     h('nav.places', { 'aria-label': 'I luoghi del mondo' }, PLACE_IDS.map(id => h('a.place', { href: '#/' + id }, art(Art.place(id)), h('b', {}, PLACES[id])))),
     ground));
   return () => clearTimeout(quiet);
@@ -812,7 +819,7 @@ ROUTES.indovina = () => {
       if (solved) return;
       const b = e.currentTarget;
       if (o !== target) { sound.no(); b.classList.add('shake'); b.disabled = true; toast('Quasi! Sposta un’altra nuvola.'); return; }
-      solved = true; sound.good();
+      solved = true; hideToast(); sound.good();
       if (canSpeak()) speak('Sì! È ' + nameOf(target));
       b.classList.add('right');
       answers.querySelectorAll('.btn').forEach(x => { x.disabled = true; });
@@ -946,6 +953,7 @@ ROUTES.grandi = () => {
 
 function adults(wrap) {
   const toggle = (key, label) => { const i = h('input', { type: 'checkbox', checked: state.settings[key], onchange: () => { state.settings[key] = i.checked; save(); document.body.classList.toggle('caps', state.settings.caps); } }); return h('label.switch', {}, i, label); };
+  const level = (game, label, names) => { const s = h('select', { onchange: () => { state.levels[game] = +s.value; save(); } }, names.map((n, i) => h('option', { value: String(i + 1) }, `${i + 1}. ${n}`))); s.value = String(state.levels[game]); return h('label.level', {}, label, s); };
   const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, 'aria-label': 'File della copia', onchange: () => { if (file.files[0]) restore(file.files[0]); file.value = ''; } });
   const standalone = matchMedia('(display-mode: standalone)').matches;
   const kept = h('p', {});
@@ -963,6 +971,9 @@ function adults(wrap) {
     h('section', {}, h('h2', {}, 'Impostazioni'),
       toggle('caps', 'Scritte in stampatello maiuscolo'), toggle('sound', 'Suoni'), toggle('voice', 'Voce che legge le scritte'),
       !voice() && h('p', {}, 'Su questo dispositivo non c’è una voce italiana installata, quindi il pulsante della voce resta nascosto. Su Android si aggiunge da Impostazioni, cercando “sintesi vocale”.'),
+      level('numeri', 'Difficoltà di Numeri', ['Contare fino a 5', 'Contare fino a 10', 'Somme fino a 5', 'Somme fino a 10', 'Sottrazioni fino a 10', 'Somme e sottrazioni fino a 20']),
+      level('parole', 'Difficoltà di Parole', ['Sillabe', 'Lettere, parole corte', 'Lettere, parole lunghe', 'Lettere con intruse']),
+      h('p', {}, 'La difficoltà si regola da sola in base alle risposte.'),
       state.lock && btn('Togli il lucchetto dimenticato', e => { state.lock = null; save(); e.currentTarget.remove(); toast('Lucchetto tolto.'); }, { icon: 'lucchetto' })),
     !standalone && h('section', {}, h('h2', {}, 'Mettere l’app nella schermata Home'),
       h('button.btn', { 'data-install': '', hidden: !installPrompt, onclick: async e => { const b = e.currentTarget; await installPrompt?.prompt(); installPrompt = null; b.hidden = true; } }, 'Installa l’app'),

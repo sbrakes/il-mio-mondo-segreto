@@ -52,13 +52,13 @@ const stroke = async (pts) => {
 const inked = () => page.evaluate(() => { const c = document.querySelector('.easel canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 760) n++; return n; });
 
 await fresh();
-await test('Casa: sei luoghi, unicorno che risponde, navigazione e tasto indietro', async () => {
+await test('Casa: nove luoghi, unicorno che risponde, navigazione e tasto indietro', async () => {
   await page.evaluate(() => document.fonts.ready); await shot('casa');
-  assert.equal(await page.locator('.place').count(), 6);
+  assert.equal(await page.locator('.place').count(), 9);
   const said = await page.locator('.bubble').textContent();
   await button('Accarezza l’unicorno').tap();
   assert.notEqual(await page.locator('.bubble').textContent(), said);
-  for (const id of ['emozioni', 'diario', 'disegno', 'memory', 'indovina', 'stelline']) {
+  for (const id of ['emozioni', 'diario', 'disegno', 'memory', 'indovina', 'stelline', 'numeri', 'forme', 'parole']) {
     await page.locator(`.place[href="#/${id}"]`).tap();
     await page.waitForSelector(`[data-screen=${id}]`);
     await page.goBack(); await page.waitForSelector('[data-screen=casa]');
@@ -209,8 +209,90 @@ await test('Stelline: partita intera guidata dal dito', async () => {
   await page.mouse.up(); const secs = (Date.now() - t0) / 1000;
   assert.match(await page.locator('dialog h2').textContent(), /Ne hai prese \d+!/); assert.ok(secs > 36 && secs < 50, `durata ${secs}s`);
   await button('Torna a casa').tap(); await dismiss(); await page.waitForSelector('[data-screen=casa]');
-  const s = await state(); assert.ok(s.badges.includes('esploratrice')); console.log('    stelline totali:', s.stars, 'medaglie:', s.badges.length);
+  const s = await state(); assert.ok(s.badges.includes('acchiappa')); console.log('    stelline totali:', s.stars, 'medaglie:', s.badges.length);
   await go('tesori'); await shot('tesori');
+});
+
+const setLevel = (g, n) => page.evaluate(([g, n]) => { state.levels[g] = n; save(); }, [g, n]);
+await test('Numeri: tutti i livelli, conteggio col tocco, errore, difficoltà che sale', async () => {
+  await page.evaluate(() => { for (let l = 1; l <= 6; l++) for (let i = 0; i < 3000; i++) { const q = makeSum(l), max = [5, 10, 5, 10, 10, 20][l - 1], c = numberChoices(q.result);
+    const r = q.op === '+' ? q.a + q.b : q.op ? q.a - q.b : q.a;
+    if (r !== q.result || q.result < 1 || Math.max(q.a, q.result) > max || (q.op && q.b < 1) || (q.op === '+' && (q.a > 10 || q.b > 10)) || new Set(c).size !== 3 || !c.includes(q.result)) throw new Error('livello ' + l + ' ' + JSON.stringify([q, c])); } });
+  for (const lv of [1, 4, 5, 6]) {
+    await go(''); await setLevel('numeri', lv); await go('numeri'); await shot('numeri-' + lv);
+    for (let r = 0; r < 5; r++) {
+      const { result, op } = await page.locator('.wrap').evaluate(w => ({ ...w.dataset }));
+      const things = page.locator('.thing:not(.gone)'); assert.equal(await things.count(), +result, 'i disegni corrispondono al risultato');
+      if (r === 0) { await things.first().tap(); await things.first().tap(); assert.equal(await things.first().textContent(), '1');
+        const w = page.locator('.numbers .btn', { hasNotText: new RegExp(`^${result}$`) }).first(); await w.tap(); assert.ok(await w.isDisabled()); }
+      await page.locator('.numbers').getByRole('button', { name: result, exact: true }).tap(); if (op) assert.match(await page.locator('.sum').textContent(), new RegExp(`=${result}$`));
+      if (r < 4) await page.waitForFunction(k => document.querySelectorAll('.steps .on').length === k && !document.querySelector('.numbers .right'), r + 1);
+    }
+    await page.waitForSelector('dialog'); assert.equal((await state()).levels.numeri, Math.min(6, lv + 1)); await button('Torna a casa').tap(); await dismiss();
+  }
+});
+
+await test('Forme: tutte le figure, trascinamento, tocco, posto sbagliato, ricerca', async () => {
+  const total = await page.evaluate(() => PUZZLES.length);
+  for (let n = 0; n < total; n++) {
+    await go(''); await go('forme'); await page.waitForSelector('.puzzle'); await shot('forme-' + n);
+    const parts = await page.evaluate(() => PUZZLES[state.puzzle][1]);
+    if (n === 0) { await page.locator('.piece[data-kind=cerchio]').first().tap(); await page.locator('[data-slot="0"]').dispatchEvent('click'); assert.match(await page.locator('.lead').first().textContent(), /non ci sta/); await go(''); await go('forme'); }
+    let i = 0;
+    while (await page.locator('.piece').count()) {
+      const left = await page.locator('.piece').count(), info = await page.evaluate(() => { const p = document.querySelector('.piece').piece, b = document.querySelector('.puzzle').getBoundingClientRect(), all = PUZZLES[state.puzzle][1];
+        const s = all.findIndex((q, j) => q[0] === p.k && q[3] === p.w && q[4] === p.h && document.querySelector(`[data-slot="${j}"]`).classList.contains('slot')); return { s, x: b.x + all[s][1] * b.width / 300, y: b.y + all[s][2] * b.width / 300 }; });
+      if (i++ % 2) { await page.locator('.piece').first().tap(); await page.locator(`[data-slot="${info.s}"]`).dispatchEvent('click'); }
+      else { const b = await page.locator('.piece').first().boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(info.x + 12, info.y - 9, { steps: 6 }); if (n === 1 && i === 1) await shot('forme-trascina'); await page.mouse.up(); await page.waitForTimeout(80); }
+      assert.equal(await page.locator('.piece').count(), left - 1, `figura ${n}, pezzo ${info.s}`); assert.equal(await page.locator('.ghost').count(), 0);
+    }
+    await page.waitForSelector('[data-find]'); const k = await page.locator('.shapes').getAttribute('data-find');
+    await page.locator(`[data-slot="${parts.findIndex(p => p[0] !== k)}"]`).dispatchEvent('click'); assert.match(await page.locator('.lead').first().textContent(), /Questo è un/);
+    // Tocco vero al centro: ogni forma cercata deve essere raggiungibile
+    for (let j = 0; j < parts.length; j++) if (parts[j][0] === k) { const b = await page.locator('.puzzle').boundingBox(); await page.touchscreen.tap(b.x + parts[j][1] * b.width / 300, b.y + parts[j][2] * b.width / 300); }
+    await shot('forme-fine-' + n); await page.waitForSelector('dialog'); await button('Torna a casa').tap(); await dismiss();
+  }
+  assert.equal((await state()).puzzle, 0);
+});
+
+const trace = async (from = 0) => {
+  const paths = await page.evaluate(() => { const s = document.querySelector('.trace'), m = s.getScreenCTM(); return [...s.querySelectorAll('.ink')].map(p => { const n = p.getTotalLength(), a = []; for (let i = 0; i <= n + 5.9; i += 6) { const q = p.getPointAtLength(Math.min(i, n)); a.push([q.x * m.a + m.e + 2, q.y * m.d + m.f - 2]); } return a; }); });
+  for (const p of paths.slice(from)) { await page.mouse.move(...p[0]); await page.mouse.down(); for (const q of p.slice(1)) await page.mouse.move(...q); await page.mouse.up(); await page.waitForTimeout(30); }
+};
+await test('Parole: leggere, comporre e ricalcare a ogni livello', async () => {
+  for (const lv of [1, 2, 3, 4]) {
+    await go(''); await setLevel('parole', lv); await go('parole');
+    for (let r = 0; r < 5; r++) {
+      const { kind, word } = await page.locator('.wrap').evaluate(w => ({ ...w.dataset })); await page.waitForTimeout(80); if (r < 3) await shot(`parole-${lv}-${kind}`);
+      if (kind === 'leggi') { if (r === 0) await page.locator(`.pics button:not([data-pic=${word}])`).first().tap(); await page.locator(`[data-pic=${word}]`).tap(); }
+      if (kind === 'componi') for (const b of await page.evaluate(([w, l]) => (l === 1 ? SYLLABLES[w].split('-') : [...w]), [word, lv])) await page.locator(`[data-tile="${b}"]:not([disabled])`).first().tap();
+      if (kind === 'componi') assert.equal(await page.locator('.letters').textContent(), word);
+      if (kind === 'ricalca') { await trace(); assert.equal(await page.locator('.trace.yes').count(), 1, 'lettera completata'); if (lv === 1) await shot('parole-scritta'); }
+      if (r < 4) await page.waitForFunction(k => document.querySelectorAll('.steps .on').length === k && !document.querySelector('.yes'), r + 1);
+    }
+    await page.waitForSelector('dialog'); await button('Torna a casa').tap(); await dismiss();
+  }
+  const s = await state(); assert.ok(s.badges.includes('esploratrice')); assert.equal(s.levels.parole, 4);
+});
+
+await test('Parole: ognuna delle 18 lettere si può scrivere; uno scarabocchio non basta', async () => {
+  await go(''); await setLevel('parole', 3);
+  const letters = await page.evaluate(() => Object.keys(LETTERS)); assert.equal(letters.length, 18);
+  assert.ok(await page.evaluate(() => Object.entries(SYLLABLES).every(([w, s]) => s.replaceAll('-', '') === w && w in Art.SYMBOLS && [...w].every(c => c in LETTERS))));
+  for (const c of letters) {
+    await go('');
+    await go('parole');
+    await page.waitForSelector('[data-kind=leggi]');
+    await page.evaluate(() => { const w = document.querySelector('.wrap').dataset.word; document.querySelector(`[data-pic=${w}]`).click(); });
+    await page.waitForSelector('[data-kind=componi]');
+    await page.evaluate(() => { const w = document.querySelector('.wrap').dataset.word; for (const b of w) document.querySelector(`[data-tile="${b}"]:not([disabled])`).click(); });
+    await page.waitForSelector('.trace'); await page.waitForTimeout(60);
+    // "Un'altra lettera" finché non esce quella voluta
+    for (let i = 0; i < 1500 && await page.locator('.trace').getAttribute('data-letter') !== c; i++) { await page.evaluate(() => document.querySelector('.skip')?.click()); }
+    assert.equal(await page.locator('.trace').getAttribute('data-letter'), c); await page.waitForTimeout(60);
+    if (c === 's') { const b = await page.locator('.trace').boundingBox(); await page.mouse.move(b.x + 20, b.y + b.height - 20); await page.mouse.down(); await page.mouse.move(b.x + b.width - 20, b.y + 20, { steps: 10 }); await page.mouse.up(); assert.equal(await page.locator('.trace.yes').count(), 0); }
+    await trace(); assert.equal(await page.locator('.trace.yes').count(), 1, 'lettera ' + c); await shot('lettera-' + c);
+  }
 });
 
 let copy;
@@ -232,14 +314,14 @@ await test('Area grandi: domanda d’ingresso, copia, cancellazione totale, ripr
 
 await test('Dati rovinati: l’app parte lo stesso e conserva il vecchio contenuto', async () => {
   await page.evaluate(() => localStorage.setItem('imms:stato', '{rotto')); await go(''); await page.reload();
-  assert.equal(await page.locator('.place').count(), 6); assert.equal(await page.evaluate(() => localStorage.getItem('imms:stato:illeggibile')), '{rotto');
+  assert.equal(await page.locator('.place').count(), 9); assert.equal(await page.evaluate(() => localStorage.getItem('imms:stato:illeggibile')), '{rotto');
   await page.evaluate(() => localStorage.setItem('imms:stato', '{"stars":"x","pages":[null,{"text":5}],"emotions":[{"mood":"zzz"}],"badges":[9]}')); await page.reload(); await go('diario'); await page.waitForSelector('.item');
 });
 
 await test('Senza internet: l’app si apre e i disegni si salvano', async () => {
   await fresh(); await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await ctx.setOffline(true); if (server) await new Promise(r => { server.close(r); server.closeAllConnections(); });
-  await page.reload(); assert.equal(await page.locator('.place').count(), 6);
+  await page.reload(); assert.equal(await page.locator('.place').count(), 9);
   await go('disegno'); await page.waitForSelector('.easel canvas'); await stroke([[.2, .2], [.8, .8]]); await page.locator('[data-tool=si]').tap(); await page.waitForSelector('dialog img');
   assert.ok(await page.evaluate(() => document.fonts.check('800 20px Grandstander')));
   if (server) await new Promise(r => server.listen(+new URL(base).port, '127.0.0.1', r));
@@ -248,8 +330,8 @@ await test('Senza internet: l’app si apre e i disegni si salvano', async () =>
 await test('Misure: niente scorrimento laterale e pulsanti grandi, da 320 px al tablet', async () => {
   for (const [w, hh] of [[320, 568], [360, 640], [412, 839], [800, 360], [800, 1280], [1280, 800]]) {
     await fresh({ viewport: { width: w, height: hh } });
-    await page.evaluate(() => localStorage.setItem('imms:stato', JSON.stringify({ stars: 120, emotions: [{ mood: 'felice', t: 1 }], pages: [{ id: 'p', text: 'Parola'.repeat(20), t: 1, stickers: ['sole'] }] }))); await page.reload();
-    for (const r of ['', 'emozioni', 'diario', 'pagina', 'leggi/p', 'disegno', 'disegni', 'memory', 'indovina', 'stelline', 'tesori', 'grandi']) {
+    await page.evaluate(() => localStorage.setItem('imms:stato', JSON.stringify({ stars: 170, levels: { numeri: 6, parole: 3 }, puzzle: 6, emotions: [{ mood: 'felice', t: 1 }], pages: [{ id: 'p', text: 'Parola'.repeat(20), t: 1, stickers: ['sole'] }] }))); await page.reload();
+    for (const r of ['', 'emozioni', 'diario', 'pagina', 'leggi/p', 'disegno', 'disegni', 'memory', 'indovina', 'stelline', 'numeri', 'forme', 'parole', 'tesori', 'grandi']) {
       await go(r); await page.waitForTimeout(120);
       const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, small: [...document.querySelectorAll('button:not([hidden]), a')].filter(b => b.offsetParent).map(b => [b.getAttribute('aria-label') || b.textContent, Math.round(b.offsetWidth), Math.round(b.offsetHeight)]).filter(x => x[1] < 44 || x[2] < 44) }));
       assert.ok(m.sw <= w, `${r} a ${w}px: larghezza ${m.sw}`); assert.deepEqual(m.small, [], `${r} a ${w}px: pulsanti piccoli`);

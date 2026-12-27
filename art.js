@@ -106,10 +106,17 @@ const Art = (() => {
     stelline: `<path d="M30 30 H90 C100 40 102 52 100 74 C99 86 92 90 84 90 H36 C28 90 21 86 20 74 C18 52 20 40 30 30 Z" fill="#ffffff" fill-opacity=".72"/>${star(44, 72, 11, 5.6, '#ffcb47')}${star(74, 70, 12, 6, '#ffb84d')}${star(59, 51, 10, 5, '#ffd966')}<rect x="28" y="18" width="64" height="13" rx="6" fill="#e6a75c"/><path d="M29 46 C28 54 28 62 29 70" stroke="#fff" stroke-width="5" stroke-linecap="round"/>${star(100, 14, 9, 4.500, '#ffcb47')}${star(14, 20, 6, 3, '#ffcb47')}`
   };
 
+  Object.assign(PLACES, {
+    numeri: `<rect x="16" y="10" width="88" height="80" rx="9" fill="#b5683c"/><rect x="25" y="19" width="70" height="62" rx="3" fill="#fff6e6"/><path d="M25 31 H95 M25 50 H95 M25 69 H95" stroke="#c9b8a4" stroke-width="3"/>${[[34, 31, '#f2607f'], [47, 31, '#f2607f'], [60, 31, '#f2607f'], [86, 31, '#f2607f'], [34, 50, '#ffb84d'], [73, 50, '#ffb84d'], [86, 50, '#ffb84d'], [34, 69, '#5fa8e0'], [47, 69, '#5fa8e0'], [73, 69, '#5fa8e0'], [86, 69, '#5fa8e0']].map(([x, y, c]) => `<ellipse cx="${x}" cy="${y}" rx="6" ry="8.500" fill="${c}"/>`).join('')}`,
+    forme: `<rect x="16" y="50" width="40" height="40" rx="4" fill="#5fa8e0"/><path d="M36 10 L60 50 H12 Z" fill="#f2607f" stroke="#f2607f" stroke-width="3" stroke-linejoin="round"/><circle cx="82" cy="68" r="22" fill="#ffcb47"/><path d="M84 6 L100 26 L84 46 L68 26 Z" fill="#55ad84"/>${eyes(75, 89, 65)}${line('M77 74 C80 78 84 78 87 74')}`,
+    parole: `<g transform="rotate(-7 38 62)"><rect x="12" y="38" width="50" height="50" rx="9" fill="#9c7fd6"/><path d="M37 48 L25 78 M37 48 L49 78 M29.500 68 H44.500" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="rotate(6 84 64)"><rect x="62" y="44" width="44" height="44" rx="8" fill="#f2607f"/><path d="M76 54 V78 M76 54 H84 C94 54 94 65 84 65 H76 M84 65 C96 65 96 78 84 78 H76" fill="none" stroke="#fff" stroke-width="5.500" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="rotate(-4 66 20)"><rect x="46" y="0" width="38" height="38" rx="7" fill="#ffcb47"/><path d="M74 12 C68 5 56 8 56 19 C56 30 68 33 74 26" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/></g>`
+  });
+
   const ISLAND = c => `<ellipse cx="60" cy="100" rx="52" ry="14" fill="${c[0]}"/><path d="M8 101 C12 118 34 124 46 128 C56 134 64 132 72 127 C90 122 108 116 112 101 C100 112 20 112 8 101 Z" fill="${c[1]}"/>`;
   const ISLANDS = {
     emozioni: ['#8fd3b0', '#c79a72'], diario: ['#ffbccb', '#b98fd0'], disegno: ['#a7dc9b', '#c79a72'],
-    memory: ['#cbb7f2', '#9079c0'], indovina: ['#8fd3b0', '#c79a72'], stelline: ['#ffdf8f', '#d59a63']
+    memory: ['#cbb7f2', '#9079c0'], indovina: ['#8fd3b0', '#c79a72'], stelline: ['#ffdf8f', '#d59a63'],
+    numeri: ['#ffc9a3', '#c98a6a'], forme: ['#9fdde0', '#6fa9b8'], parole: ['#e7bdf0', '#a97fc0']
   };
 
   /* Il paesaggio della casa: cresce man mano che si raccolgono stelline */
@@ -126,6 +133,8 @@ const Art = (() => {
       ${have('fiori') ? `<g class="grow">${flower(28, 196, '#ff8fa8')}${flower(60, 208, '#fff')}${flower(238, 203, '#b79bea')}${flower(262, 211, '#ff8fa8')}${flower(-50, 200, '#b79bea')}${flower(-130, 204, '#ff8fa8')}${flower(460, 204, '#ff8fa8')}${flower(540, 200, '#fff')}</g>` : ''}
       <g transform="translate(94 66) scale(.76)">${unicornBody}</g>
       ${have('mongolfiera') ? `<g class="grow drift">${put('mongolfiera', 326, -2, .62)}</g>` : ''}
+      ${have('coniglio') ? `<g class="grow">${put('coniglio', 22, 172, .4)}</g>` : ''}
+      ${have('gatto') ? `<g class="grow">${put('gatto', 218, 178, .36)}</g>` : ''}
       ${have('farfalle') ? `<g class="grow">${put('farfalla', 66, 108, .26)}${put('farfalla', 254, 128, .3)}${put('farfalla', 40, 60, .22)}</g>` : ''}
     </svg>`;
   };
